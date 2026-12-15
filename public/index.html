@@ -1,0 +1,31 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="FAIR AI — Intelligence Without Borders"><title>FAIR AI</title>
+<style>
+:root{color-scheme:dark;--bg:#090f1e;--panel:#111b30;--line:#263754;--txt:#eef4ff;--muted:#9aacc8;--accent:#648cff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#15264b 0,#090f1e 48%);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:1000px;margin:auto;min-height:100vh;display:flex;flex-direction:column;padding:22px}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:17px}
+.logo{font-size:29px;font-weight:800;letter-spacing:2px}.tag{color:#a9bee9;font-size:12px;margin-top:2px}
+.panel{background:#111b30eF;border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:20px;box-shadow:0 18px 60px #0003}
+.auth{max-width:440px;margin:60px auto;width:100%}input,select,textarea,button{font:inherit;border-radius:11px;border:1px solid var(--line);padding:13px;background:#0b1426;color:var(--txt);width:100%;margin-top:10px}
+button{background:var(--accent);border:0;color:white;font-weight:700;cursor:pointer}button.secondary{background:#263958}.row{display:flex;gap:9px}.row>*{flex:1}
+#chat{display:none;flex:1}.messages{height:57vh;overflow:auto;padding:10px 0}.msg{white-space:pre-wrap;line-height:1.8;padding:14px 16px;border-radius:14px;margin:11px 0;max-width:90%}.user{background:#263c65;margin-right:auto}.assistant{background:#1b2b47;margin-left:auto}
+.compose{display:grid;grid-template-columns:1fr 120px;gap:8px}.compose textarea{resize:vertical;min-height:56px}.muted{color:var(--muted);font-size:13px}
+@media(max-width:600px){main{padding:13px}.compose{grid-template-columns:1fr}.messages{height:58vh}}
+</style></head><body><main>
+<header><div><div class="logo">FAIR AI</div><div class="tag">INTELLIGENCE WITHOUT BORDERS</div></div><button id="logout" class="secondary" style="display:none;width:auto">خروج</button></header>
+<section id="auth" class="panel auth"><h2>مرحباً بك في FAIR AI</h2><p class="muted">مساعدك الذكي متعدد اللغات</p><input id="email" type="email" placeholder="البريد الإلكتروني" autocomplete="email"><input id="password" type="password" placeholder="كلمة المرور — 12 حرفاً على الأقل" autocomplete="current-password"><div class="row"><button id="login">تسجيل الدخول</button><button id="register" class="secondary">إنشاء حساب</button></div><div id="authStatus" class="muted"></div></section>
+<section id="chat" class="panel"><div class="row"><select id="model"></select><button id="newChat" class="secondary">محادثة جديدة</button></div><div id="messages" class="messages"></div><div class="compose"><textarea id="prompt" placeholder="اكتب رسالتك إلى FAIR AI..."></textarea><button id="send">إرسال</button></div><div id="status" class="muted">جاهز للمحادثة</div></section>
+</main><script>
+const $=id=>document.getElementById(id);let token=localStorage.getItem("fairai_token"),conversationId=null;
+const headers=()=>({"content-type":"application/json","authorization":"Bearer "+token});
+async function req(path,opt={}){const r=await fetch(path,opt);const d=await r.json().catch(()=>({error:"خطأ في الاستجابة"}));if(!r.ok)throw Error(d.error||"حدث خطأ");return d}
+function show(){ $("auth").style.display="none";$("chat").style.display="block";$("logout").style.display="block"}
+function bubble(role,text){const el=document.createElement("div");el.className="msg "+role;el.textContent=text;$("messages").appendChild(el);$("messages").scrollTop=$("messages").scrollHeight}
+async function auth(mode){try{const d=await req("/api/"+mode,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:$("email").value,password:$("password").value})});token=d.token;localStorage.setItem("fairai_token",token);show()}catch(e){$("authStatus").textContent=e.message}}
+$("login").onclick=()=>auth("login");$("register").onclick=()=>auth("register");$("logout").onclick=()=>{localStorage.removeItem("fairai_token");location.reload()};
+$("newChat").onclick=()=>{conversationId=null;$("messages").innerHTML="";$("status").textContent="محادثة جديدة"};
+$("send").onclick=async()=>{const message=$("prompt").value.trim();if(!message)return;$("prompt").value="";bubble("user",message);$("send").disabled=true;$("status").textContent="FAIR AI يفكر...";try{const d=await req("/api/chat",{method:"POST",headers:headers(),body:JSON.stringify({conversation_id:conversationId,message,model:$("model").value})});conversationId=d.conversation_id;bubble("assistant",d.answer);$("status").textContent="النموذج: "+d.model}catch(e){$("status").textContent=e.message}finally{$("send").disabled=false}};
+$("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("send").click()}});
+async function init(){try{const m=await req("/api/models");$("model").innerHTML=m.models.map(x=>`<option value="${x}">${x}</option>`).join("");$("model").value=m.default||"";if(token){await req("/api/me",{headers:headers()});show()}}catch(e){localStorage.removeItem("fairai_token");token=null}}
+init();
+</script></body></html>
